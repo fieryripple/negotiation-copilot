@@ -1,0 +1,281 @@
+// Prisma schema —— 唯一真相源
+// 当前使用 SQLite（开发/演示零成本）；切 PostgreSQL 时只需改 provider + DATABASE_URL，
+// 因为本文件刻意避开了 SQLite 不支持的 String[] / enum / Json：
+//   - 数组型字段统一用 String 存 JSON 文本（配 lib/utils/json.ts 的 parseJson）
+//   - 枚举型字段统一用 String + 注释约束
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ────────────────────────────── 账号 ──────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+
+  customers Customer[]
+  contacts  Contact[]
+  records   MeetingRecord[]
+  summaries RecordSummary[]
+  profiles  CustomerProfile[]
+  digests   CustomerDigest[]
+  traits    PersonalityProfile[]
+  replies   ReplySuggestion[]
+  audios    AudioAsset[]
+  llmSettings LlmSetting[]
+}
+
+// ────────────────────────────── 客户 ──────────────────────────────
+
+model Customer {
+  id        String   @id @default(cuid())
+  ownerId   String
+
+  /// 企业名称：业务主体，必填，且是同一账号下的唯一标识
+  company   String
+  /// 主联系人姓名快照：只读缓存，唯一写入方是 contact.service（建/改/切换主联系人时同步）。
+  /// 之所以保留：20 多处列表与侧栏都在读它，回落成 join 会把一天的时间花在无关的地方；
+  /// 真相源是 Contact 表，凡是能编辑的地方都必须走联系人接口，不允许直接改这里。
+  name      String
+
+  /// 所属行业，如「小家电出口」「品牌设计」
+  industry  String?
+  /// 合作阶段：线索 / 接触 / 方案 / 谈判 / 成交 / 停滞
+  stage     String   @default("接触")
+
+  title     String?
+  channel   String? // 微信 / 邮件 / 线下 / 电话
+  status    String   @default("active") // active | pending | closed
+  tags      String   @default("[]") // JSON string[]
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner       User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  profile     CustomerProfile?
+  contacts    Contact[]
+  records     MeetingRecord[]
+  digests     CustomerDigest[]
+  personality PersonalityProfile[]
+  replies     ReplySuggestion[]
+
+  @@unique([ownerId, company])
+  @@index([ownerId, updatedAt])
+}
+
+/// 企业联系人：一个企业可以有多个（采购 / 技术 / 财务 / 老板），其中一个是主联系人。
+/// 谈参挂在这次具体跟谁谈的人上 —— 画像要判断的也是这个人。
+model Contact {
+  id         String @id @default(cuid())
+  ownerId    String
+  customerId String
+
+  name       String // 姓名
+  title      String? // 职位，如「采购总监」
+  role       String? // 决策角色：拍板人 / 影响者 / 使用者 / 把关人
+  phone      String?
+  wechat     String?
+  note       String? // 这个人的其他信息：谁介绍来的、说话习惯、忌讳
+  /// 主联系人：企业默认会谈对象，也是 Customer.name 快照的来源
+  isPrimary  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customer Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  owner    User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  records  MeetingRecord[]
+  traits   PersonalityProfile[]
+
+  @@index([ownerId, customerId])
+}
+
+/// 企业资料：AI 画像与摘要的输入之一
+model CustomerProfile {
+  id         String  @id @default(cuid())
+  ownerId    String
+  customerId String  @unique
+  background String? // 背景/行业/规模
+  decisionRole String? // 决策角色：拍板人 / 影响者 / 使用者
+  budgetHint String? // 预算线索
+  concerns   String  @default("[]") // JSON string[]
+  /// 合作意向标签，如「代工」「品牌联名」「渠道分销」
+  intents    String  @default("[]") // JSON string[]
+  /// 可合作点：自由文本，写具体的机会与切入点
+  cooperation String?
+  rawDoc     String? // 用户粘贴的原始企业资料
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  owner    User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+// ────────────────────────────── 谈参 ──────────────────────────────
+
+model MeetingRecord {
+  id         String   @id @default(cuid())
+  ownerId    String
+  customerId String
+  /// 这次会谈跟谁谈的。可以为空（历史数据未标注），但不建议空——
+  /// 画像与摘要是按人判断的，缺了对象只能退回企业主联系人。
+  contactId  String?
+  title      String
+  meetingAt  DateTime // 会谈时间：排序与检索的唯一主轴（不是 createdAt）
+  rawText    String
+  sourceType String   @default("text") // text | audio
+  wordCount  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  owner    User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 删联系人时不删谈参：SetNull 后回落到企业主联系人，历史不会凭空消失
+  contact  Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  summary RecordSummary?
+  audio   AudioAsset?
+  replies ReplySuggestion[]
+
+  @@index([ownerId, meetingAt])
+  @@index([ownerId, customerId, meetingAt])
+}
+
+/// 单次谈参的 AI 摘要（一对一）
+model RecordSummary {
+  id               String   @id @default(cuid())
+  ownerId          String
+  recordId         String   @unique
+  summary          String
+  keyPoints        String   @default("[]") // JSON string[]
+  customerSignals  String   @default("[]") // JSON string[]：本轮暴露的客户偏好
+  objections       String   @default("[]") // JSON string[]
+  actionItems      String   @default("[]") // JSON string[]
+  tone             String?
+  model            String?
+  promptVersion    String   @default("v1")
+  tokenUsage       Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  record MeetingRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  owner  User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+/// 跨多次谈参的聚合摘要
+model CustomerDigest {
+  id         String   @id @default(cuid())
+  ownerId    String
+  customerId String
+  rangeStart DateTime?
+  rangeEnd   DateTime?
+  recordIds  String   @default("[]") // JSON string[]
+  summary    String
+  stage      String? // 客户所处阶段：初识 / 需求确认 / 报价 / 谈判 / 成交
+  nextSteps  String   @default("[]") // JSON string[]
+  detail     String   @default("{}") // JSON：timeline / recurringConcerns / decisionTrend / risk
+  model      String?
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  owner    User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, customerId])
+}
+
+// ────────────────────────────── AI 产出 ──────────────────────────────
+
+/// 性格与语言习惯画像（保留多版本）
+model PersonalityProfile {
+  id              String   @id @default(cuid())
+  ownerId         String
+  customerId      String
+  /// 画像针对的联系人。为空表示改造前的企业综合画像（历史数据），
+  /// 新数据一律带人 —— 性格是人的属性，不是企业的属性。
+  contactId       String?
+  version         Int      @default(1)
+  traits          String   @default("{}") // JSON：决策风格/信息偏好/节奏/情绪/议价
+  languageHabits  String   @default("{}") // JSON：口头禅/句长/敬语层级
+  evidence        String   @default("[]") // JSON [{recordId, quote}]：防幻觉的引用
+  confidence      Float    @default(0)
+  model           String?
+  createdAt       DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  contact  Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  owner    User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, customerId, version])
+  @@index([ownerId, customerId, contactId])
+}
+
+/// 回复建议（保留历史，支撑“越用越准”的叙事）
+model ReplySuggestion {
+  id         String    @id @default(cuid())
+  ownerId    String
+  customerId String
+  recordId   String?
+  scene      String // 首次跟进 / 报价异议 / 拖延推进 / 关系维护
+  channel    String    @default("wechat") // wechat | email
+  intent     String?
+  drafts     String    @default("[]") // JSON [{tone, text, why}]
+  rationale  String?
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  customer Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  owner    User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  record   MeetingRecord? @relation(fields: [recordId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, customerId])
+}
+
+// ────────────────────────────── 模型配置 ──────────────────────────────
+
+/// 用户自己的模型接入配置。key 加密存储，页面只回显掩码。
+model LlmSetting {
+  id         String   @id @default(cuid())
+  ownerId    String
+  name       String // 配置别名，如「DeepSeek 官方」
+  baseUrl    String // OpenAI 兼容地址
+  model      String
+  apiKeyEnc  String // AES-256-GCM 密文
+  apiKeyHint String // 形如 sk-a…eddb，仅供展示
+  isActive   Boolean  @default(false) // 同一用户同时只有一条启用
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, isActive])
+}
+
+// ────────────────────────────── 扩展：语音 ──────────────────────────────
+
+model AudioAsset {
+  id          String   @id @default(cuid())
+  ownerId     String
+  recordId    String?  @unique
+  storageKey  String
+  durationSec Int?
+  sttStatus   String   @default("pending") // pending | processing | done | failed
+  transcript  String?
+  error       String?
+  createdAt   DateTime @default(now())
+
+  record MeetingRecord? @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  owner  User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, sttStatus])
+}
