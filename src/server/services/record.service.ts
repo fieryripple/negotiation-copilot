@@ -1,3 +1,4 @@
+import { analysisRepo } from "@/lib/db/repositories/analysis.repo";
 import { contactRepo } from "@/lib/db/repositories/contact.repo";
 import { customerRepo } from "@/lib/db/repositories/customer.repo";
 import { recordRepo } from "@/lib/db/repositories/record.repo";
@@ -71,7 +72,10 @@ export const recordService = {
       }
     }
 
-    return recordRepo.update(userId, id, input);
+    const updated = await recordRepo.update(userId, id, input);
+    // 正文变了，旧摘要作废
+    if (input.rawText) await analysisRepo.deleteSummary(userId, id);
+    return updated;
   },
 
   remove(userId: string, id: string) {

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RecordDetailBody } from "@/components/feature/record-detail-body";
 import { SummaryCard } from "@/components/feature/summary-card";
 import { requireUser } from "@/lib/auth/session";
-import { formatDateTime } from "@/lib/utils/date";
+import { formatDateTime, toDateTimeLocal } from "@/lib/utils/date";
 import { parseStringArray } from "@/lib/utils/json";
 import { normalizeQuotes } from "@/lib/utils/text";
+import { customerService } from "@/server/services/customer.service";
 import { llmSettingService } from "@/server/services/llm-setting.service";
 import { recordService } from "@/server/services/record.service";
 
@@ -18,9 +20,10 @@ export default async function RecordDetailPage({
 }) {
   const user = await requireUser();
   const { recordId } = await params;
-  const [record, llm] = await Promise.all([
+  const [record, llm, customers] = await Promise.all([
     recordService.detailOrNull(user.id, recordId),
     llmSettingService.resolve(user.id),
+    customerService.listBrief(user.id),
   ]);
   if (!record) notFound();
 
@@ -66,12 +69,18 @@ export default async function RecordDetailPage({
       </header>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.45fr_1fr]">
-        <section className="rounded-xl border border-stone-200 bg-white p-6">
-          <h2 className="mb-3 text-[13px] font-medium text-stone-500">原始记录</h2>
-          <div className="whitespace-pre-wrap text-[14px] leading-[1.85] text-stone-800">
-            {normalizeQuotes(record.rawText)}
-          </div>
-        </section>
+        <RecordDetailBody
+          recordId={record.id}
+          rawText={normalizeQuotes(record.rawText)}
+          customers={customers}
+          initial={{
+            customerId: record.customerId,
+            contactId: record.contactId ?? null,
+            title: record.title,
+            meetingAt: toDateTimeLocal(record.meetingAt),
+            rawText: record.rawText,
+          }}
+        />
 
         <aside className="space-y-4">
           <SummaryCard recordId={record.id} summary={summary} llmReady={llm.ready} />

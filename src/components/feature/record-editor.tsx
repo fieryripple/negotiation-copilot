@@ -11,24 +11,43 @@ type Customer = { id: string; name: string; company: string; contacts: Contact[]
 const fieldClass =
   "w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 
+export type RecordFormInitial = {
+  customerId: string;
+  contactId: string | null;
+  title: string;
+  meetingAt: string;
+  rawText: string;
+};
+
 export function RecordEditor({
   customers,
   defaultCustomerId,
   defaultMeetingAt,
+  recordId,
+  initial,
+  onSaved,
+  onCancel,
 }: {
   customers: Customer[];
   defaultCustomerId?: string;
   /** 由服务端算好传进来：企业端再算一次会和 SSR 结果不一致，触发 hydration 警告 */
   defaultMeetingAt: string;
+  /** 传了就是编辑模式 */
+  recordId?: string;
+  initial?: RecordFormInitial;
+  onSaved?: () => void;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
 
   const initialCustomer =
-    customers.find((item) => item.id === defaultCustomerId) ?? customers[0];
+    customers.find((item) => item.id === (initial?.customerId ?? defaultCustomerId)) ??
+    customers[0];
   const [customerId, setCustomerId] = useState(initialCustomer?.id ?? "");
   // 会谈对象默认跟随企业的主联系人
   const [contactId, setContactId] = useState(
-    initialCustomer?.contacts.find((item) => item.isPrimary)?.id ??
+    initial?.contactId ??
+      initialCustomer?.contacts.find((item) => item.isPrimary)?.id ??
       initialCustomer?.contacts[0]?.id ??
       "",
   );
@@ -42,9 +61,9 @@ export function RecordEditor({
       next?.contacts.find((item) => item.isPrimary)?.id ?? next?.contacts[0]?.id ?? "",
     );
   }
-  const [title, setTitle] = useState("");
-  const [meetingAt, setMeetingAt] = useState(defaultMeetingAt);
-  const [rawText, setRawText] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [meetingAt, setMeetingAt] = useState(initial?.meetingAt ?? defaultMeetingAt);
+  const [rawText, setRawText] = useState(initial?.rawText ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -68,16 +87,24 @@ export function RecordEditor({
     try {
       // 标题没填就用正文首行兜底
       const fallbackTitle = rawText.trim().split("\n")[0].slice(0, 30) || "未命名会谈";
-      const record = await api.post<{ id: string }>("/api/records", {
+      const payload = {
         customerId,
         contactId: contactId || undefined,
         title: title.trim() || fallbackTitle,
         meetingAt: meetingAt || new Date().toISOString(),
         rawText: rawText.trim(),
         sourceType: "text",
-      });
-      router.push(`/records/${record.id}`);
-      router.refresh();
+      };
+
+      if (recordId) {
+        await api.patch(`/api/records/${recordId}`, payload);
+        onSaved?.();
+        router.refresh();
+      } else {
+        const record = await api.post<{ id: string }>("/api/records", payload);
+        router.push(`/records/${record.id}`);
+        router.refresh();
+      }
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "提交失败，请重试");
     } finally {
@@ -174,11 +201,11 @@ export function RecordEditor({
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>
-          {pending ? "保存中…" : "保存谈参"}
+          {pending ? "保存中…" : recordId ? "保存修改" : "保存谈参"}
         </Button>
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={onCancel ?? (() => router.back())}
           className="text-[13px] text-stone-500 hover:text-stone-800"
         >
           取消

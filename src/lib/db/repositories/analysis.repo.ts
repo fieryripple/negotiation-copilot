@@ -41,6 +41,11 @@ export const analysisRepo = {
     });
   },
 
+  /** 正文改了，旧摘要就该作废 */
+  deleteSummary(userId: string, recordId: string) {
+    return prisma.recordSummary.deleteMany({ where: { recordId, ownerId: userId } });
+  },
+
   findLatestDigest(userId: string, customerId: string) {
     return prisma.customerDigest.findFirst({
       where: { ownerId: userId, customerId },
