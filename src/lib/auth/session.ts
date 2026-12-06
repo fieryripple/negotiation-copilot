@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api/response";
+import { userRepo } from "@/lib/db/repositories/user.repo";
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
@@ -35,7 +36,11 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return verifySession(token);
+  const session = await verifySession(token);
+  if (!session) return null;
+  // token 里的人可能已被删除（比如重灌演示数据），不校验的话写库会撞外键报 500
+  const exists = await userRepo.findById(session.id);
+  return exists ? session : null;
 }
 
 /** Server Component / 页面用，未登录直接跳登录页 */

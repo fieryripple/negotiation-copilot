@@ -68,6 +68,11 @@ export function toErrorResponse(error: unknown): NextResponse<ApiFail> {
     );
   }
 
+  // 外键失败：引用了已被删除的数据（常见于登录态失效后写库）
+  if (prismaError?.code === "P2003") {
+    return fail(400, "STALE_REFERENCE", "关联的数据已不存在，请刷新页面后重试");
+  }
+
   // 老版本驱动只给字符串，兜底匹配一次
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes("Unique constraint")) {
