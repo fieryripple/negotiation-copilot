@@ -8,13 +8,13 @@
 
 ```bash
 npm install
-cp .env.example .env        # 填 JWT_SECRET与 LLM_API_KEY
+cp .env.example .env        # 填 JWT_SECRET 与 LLM_API_KEY
 npx prisma migrate dev      # 建表
 npm run db:seed             # 灌 3 家企业 / 7 位联系人 / 15 条谈参的演示数据
 npm run dev                 # http://localhost:3000
 ```
 
-演示账号：`demo@tamcan.dev` / `demo1234`
+演示账号由 `db:seed` 创建，账号密码定义在 `prisma/seed.ts`，部署到公网前建议改成自己的。
 
 ## 脚本
 
@@ -59,7 +59,7 @@ src/
 │  └─ utils/
 ├─ server/
 │  ├─ services/          业务编排（不碰 Request/Response）
-│  ├─ ai/                D1 之后填：provider / context-builder / json-runner / pipelines
+│  ├─ ai/                provider / json-runner / context-builder / prompts / pipelines
 │  └─ stt/               扩展：语音转文字
 └─ types/
 ```
@@ -98,6 +98,11 @@ src/
 - [x] 企业列表 / 企业详情 / 谈参详情
 - [x] 多账号数据隔离（已实测：他人读同一记录 = 404）
 - [x] 演示数据 seed（3 家企业 / 7 位联系人 / 15 条谈参，有真实对话细节）
+- [x] 谈参编辑 / 删除（详情页入口；正文改动后旧摘要自动作废）
+- [x] 聊天记录导入：粘贴或上传 txt/json → 解析 → 按间隔/跨天切段 → 每段生成一条谈参，重复导入幂等（`importKey` 去重）
+- [x] 导入段落的标题由模型总结（未配置 Key 时回退首句规则）
+- [x] 全站时间统一按 Asia/Shanghai 解释与展示，不跟随部署机时区
+- [x] 安全加固：更新接口归属校验、登录/注册限流、模型地址 SSRF 白名单（字面量 + DNS）、SSE 断连中止上游、分页与关键词上限
 
 ## 待接入
 
@@ -107,7 +112,7 @@ src/
 
 **改了 `schema.prisma` 后类型报错**：跑 `npm run db:migrate`，它会重新生成 client。
 
-**API Key 存在哪**：页面里填的 Key 经 AES-256-GCM 加密后存在 `LlmSetting.apiKeyEnc`，页面和接口只返回掩码。默认是 **BYOK**：没配置 Key 的账号无法生成 AI 内容（返回 403），不会替谁去调用部署方的模型。只有显式设置 `LLM_ALLOW_SYSTEM_KEY=1`（给评委体验的演示环境）才会回落到 `.env` 的 Key。加密密钥来自 `SETTINGS_SECRET`（没设则用 `JWT_SECRET`）——**部署后不要改这两个值**，否则历史密文解不开，会直接拒绝调用而不是静默换 Key。
+**API Key 存在哪**：页面里填的 Key 经 AES-256-GCM 加密后存在 `LlmSetting.apiKeyEnc`，页面和接口只返回掩码。默认是 **BYOK**：没配置 Key 的账号无法生成 AI 内容（返回 403），不会替谁去调用部署方的模型。只有显式设置 `LLM_ALLOW_SYSTEM_KEY=1`（仅建议自建演示环境使用，会消耗部署方额度）才会回落到 `.env` 的 Key。加密密钥来自 `SETTINGS_SECRET`（没设则用 `JWT_SECRET`）——**部署后不要改这两个值**，否则历史密文解不开，会直接拒绝调用而不是静默换 Key。
 
 **登录后立刻被踢回 /login**：检查 `.env` 里 `JWT_SECRET` 是否为空，或浏览器是否禁用 cookie。
 
