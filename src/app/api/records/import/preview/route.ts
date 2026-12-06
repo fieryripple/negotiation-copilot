@@ -7,7 +7,7 @@ import { chatPreviewSchema } from "@/lib/validation/import.schema";
 export const POST = withAuth(async (req) => {
   const input = await parseBody(req, chatPreviewSchema);
   const parsed = parseChat(input.text);
-  const segments = splitSegments(parsed.messages, undefined, input.gapMinutes);
+  const segments = splitSegments(parsed.messages, input.gapMinutes);
 
   return ok({
     total: parsed.messages.length,

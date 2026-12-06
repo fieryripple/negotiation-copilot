@@ -14,9 +14,10 @@ export type ChatSegment = {
   startAt: Date;
   endAt: Date;
   count: number;
-  /** 只有预览时带，提交时用 rawText */
+  /** 前三条，给预览用 */
   preview: { sender: string; at: string; text: string }[];
-  rawText: string;
+  /** 全量消息，入库时由服务端按对话方拼正文 */
+  messages: { sender: string; sentAt: Date; text: string }[];
 };
 
 export type ParseOutcome = {
@@ -157,9 +158,12 @@ export function parseChat(raw: string): ParseOutcome {
 
 /** 一条消息在谈参正文里的样子 */
 export function formatMessage(message: ChatMessage, peerName?: string): string {
-  const who =
-    peerName && message.sender === peerName
-      ? `${message.sender}（客户）`
+  const isPeer = Boolean(peerName) && message.sender === peerName;
+  // 采集器把「我」当成发送方，直接写「我方」比「我（我方）」干净
+  const who = isPeer
+    ? `${message.sender}（客户）`
+    : message.sender === "我"
+      ? "我方"
       : `${message.sender}（我方）`;
   return `${formatDateTime(message.sentAt)} ${who}：${message.text}`;
 }
@@ -178,7 +182,7 @@ function suggestTitle(messages: ChatMessage[]): string {
  * 切段：间隔超过 gapMinutes 或跨天就断开。
  * 一个月几百条消息不该变成一条三万字的长谈参。
  */
-export function splitSegments(messages: ChatMessage[], peerName?: string, gapMinutes = 120): ChatSegment[] {
+export function splitSegments(messages: ChatMessage[], gapMinutes = 120): ChatSegment[] {
   if (messages.length === 0) return [];
 
   const groups: ChatMessage[][] = [];
@@ -210,7 +214,7 @@ export function splitSegments(messages: ChatMessage[], peerName?: string, gapMin
       at: formatDateTime(m.sentAt),
       text: m.text.slice(0, 80),
     })),
-    rawText: group.map((m) => formatMessage(m, peerName)).join("\n"),
+    messages: group.map((m) => ({ sender: m.sender, sentAt: m.sentAt, text: m.text })),
   }));
 }
 

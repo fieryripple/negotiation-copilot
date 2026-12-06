@@ -1,0 +1,18 @@
+{
+  "server": "http://localhost:3000",
+  "email": "demo@tamcan.dev",
+  "password": "demo1234",
+  "wechat_db": "D:\\App_Data\\WeChat\\xwechat_files\\<账号>\\db_storage",
+  "self_name": "我",
+  "days": 30,
+  "gap_minutes": 120,
+  "mappings": [
+    {
+      "wx_user": "wxid_xxxxxxxxxxxx",
+      "peer_label": "王总",
+      "customer_id": "<企业id>",
+      "customer_name": "恒达五金",
+      "contact_id": "<联系人id>"
+    }
+  ]
+}

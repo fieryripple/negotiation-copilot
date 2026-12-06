@@ -45,3 +45,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 采集器：配置里有密码，工作区里有解密后的聊天
+/collector/config.json
+/collector/workspace/
+/collector/wxchat-analysis/

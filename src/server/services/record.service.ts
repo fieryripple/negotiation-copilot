@@ -5,6 +5,7 @@ import { customerRepo } from "@/lib/db/repositories/customer.repo";
 import { recordRepo } from "@/lib/db/repositories/record.repo";
 import { ApiError } from "@/lib/api/response";
 import { makeSnippet, normalizeQuotes } from "@/lib/utils/text";
+import { formatMessage } from "@/lib/utils/chat-import";
 import type { RecordListItem } from "@/types/domain";
 import type { RecordCreateInput, RecordQuery } from "@/lib/validation/record.schema";
 import type { ChatCommitInput } from "@/lib/validation/import.schema";
@@ -100,7 +101,10 @@ export const recordService = {
       contactId: input.contactId ?? null,
       title: segment.title,
       meetingAt: segment.startAt,
-      rawText: segment.rawText,
+      // 正文在这里拼：只有这一步知道谁是客户
+      rawText: segment.messages
+        .map((m) => formatMessage({ sender: m.sender, sentAt: m.sentAt, text: m.text }, input.peerName))
+        .join("\n"),
       importKey: importKeyOf(input.customerId, segment.startAt, segment.endAt),
     }));
 

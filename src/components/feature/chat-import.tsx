@@ -17,7 +17,7 @@ type Segment = {
   endAt: string;
   count: number;
   preview: { sender: string; at: string; text: string }[];
-  rawText: string;
+  messages: { sender: string; sentAt: string; text: string }[];
 };
 
 type Preview = {
@@ -124,7 +124,7 @@ export function ChatImport({
           title: (titleDraft[s.index] ?? s.title).trim() || s.title,
           startAt: s.startAt,
           endAt: s.endAt,
-          rawText: s.rawText,
+          messages: s.messages,
         }));
 
       await api.post("/api/records/import", {
