@@ -14,6 +14,19 @@ export const summaryOutputSchema = z.object({
 });
 export type SummaryOutput = z.infer<typeof summaryOutputSchema>;
 
+/** 聊天导入：给每段生成标题 */
+export const chatTitlesOutputSchema = z.object({
+  titles: z
+    .array(
+      z.object({
+        index: z.coerce.number().int().min(0),
+        title: z.string().trim().min(2).max(30),
+      }),
+    )
+    .min(1),
+});
+export type ChatTitlesOutput = z.infer<typeof chatTitlesOutputSchema>;
+
 export const PERSONALITY_DIMENSIONS = [
   "decisionStyle",
   "infoPreference",

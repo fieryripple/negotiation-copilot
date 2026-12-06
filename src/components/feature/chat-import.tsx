@@ -26,6 +26,7 @@ type Preview = {
   hasTimestamp: boolean;
   firstAt: string | null;
   lastAt: string | null;
+  titlesFromAi: boolean;
   segments: Segment[];
 };
 
@@ -159,6 +160,12 @@ export function ChatImport({
               切分后 <span className="font-medium text-stone-900">{preview.segments.length}</span> 段
             </span>
           </div>
+
+          <p className="mt-1.5 text-[11.5px] text-stone-400">
+            {preview.titlesFromAi
+              ? "标题由模型按内容总结，可直接点开改"
+              : "标题暂按首句生成；在设置里配好模型后会自动总结"}
+          </p>
 
           {!preview.hasTimestamp ? (
             <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
@@ -319,7 +326,7 @@ export function ChatImport({
         </div>
 
         <p className="mb-3 text-[12px] leading-relaxed text-stone-500">
-          支持微信导出的 txt（带时间的格式）或我们约定的 JSON。只解析消息文本，不会上传任何原始数据库。
+          支持微信导出的 txt（带时间的格式）或 JSON。只解析消息文本，不会上传任何原始数据库。
         </p>
 
         <textarea

@@ -444,6 +444,26 @@ async function mockChat(options: ChatOptions): Promise<ChatResult> {
     message.content.includes("性格与语言习惯"),
   );
 
+  // 聊天导入：按提示词里的 index 回标题，方便本地验证整条链路
+  const wantsTitles = options.messages.some((message) =>
+    message.content.includes("给每段聊天起标题"),
+  );
+  if (options.json && wantsTitles) {
+    const joined = options.messages.map((m) => m.content).join("\n");
+    const indexes = Array.from(new Set([...joined.matchAll(/index=(\d+)/g)].map((m) => Number(m[1]))));
+    return {
+      content: JSON.stringify({
+        titles: (indexes.length > 0 ? indexes : [0]).map((index) => ({
+          index,
+          title: `（mock）第${index + 1}段沟通要点`,
+        })),
+      }),
+      model: "mock-model",
+      latencyMs: Date.now() - startedAt,
+      attempts: 1,
+    };
+  }
+
   if (options.json && wantsPersonality) {
     // 从提示词里抠一句真实原文当引用：否则 evidence 校验必然全部失败，
     const lastUser = [...options.messages].reverse().find((message) => message.role === "user");

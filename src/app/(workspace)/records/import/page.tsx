@@ -20,7 +20,7 @@ export default async function ImportChatPage({
     <div className="mx-auto w-full max-w-[880px] px-8 py-10">
       <h1 className="text-[22px] font-medium tracking-tight text-stone-900">导入聊天记录</h1>
       <p className="mt-1 mb-8 text-[13px] leading-relaxed text-stone-500">
-        把和客户的聊天黏进来，系统按时间切段，一段生成一条谈参——之后就能直接做摘要和画像。
+        把和客户的聊天黏进来，系统按时间切段，一段生成一条谈参
       </p>
 
       {customers.length === 0 ? (
