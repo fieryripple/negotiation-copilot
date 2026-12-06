@@ -32,6 +32,19 @@ export default async function ImportChatPage({
       ) : (
         <ChatImport customers={customers} defaultCustomerId={customerId} />
       )}
+
+      <section className="mt-10 rounded-xl border border-dashed border-stone-300 bg-white/60 p-5">
+        <h2 className="text-[13px] font-medium text-stone-700">想让系统自动读微信？</h2>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-stone-500">
+          网页读不到你电脑上的微信数据（浏览器不允许）。自动同步要靠一个本地采集器，在装了微信的那台电脑上运行：
+        </p>
+        <p className="mt-2 rounded-lg bg-stone-100 px-3 py-2 font-mono text-[12px] text-stone-700">
+          collector\安装依赖.bat（第一次）→ collector\同步.bat（以后每次）
+        </p>
+        <p className="mt-1.5 text-[11.5px] text-stone-400">
+          采集器只读本地库，只把消息文本推到本系统；微信需要处于登录状态。
+        </p>
+      </section>
     </div>
   );
 }

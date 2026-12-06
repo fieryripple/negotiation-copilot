@@ -50,3 +50,6 @@ next-env.d.ts
 /collector/config.json
 /collector/workspace/
 /collector/wxchat-analysis/
+
+# 采集器虚拟环境
+/collector/.venv/
