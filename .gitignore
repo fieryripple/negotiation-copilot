@@ -46,10 +46,3 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# 采集器：配置里有密码，工作区里有解密后的聊天
-/collector/config.json
-/collector/workspace/
-/collector/wxchat-analysis/
-
-# 采集器虚拟环境
-/collector/.venv/
