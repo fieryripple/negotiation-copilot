@@ -24,9 +24,17 @@ export default async function HomePage() {
             共 {data.total} 条 · 按会谈时间倒序
           </p>
         </div>
-        <LinkButton href="/records/new" size="sm">
-          新建谈参
-        </LinkButton>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/records/import"
+            className="text-[12.5px] text-stone-500 hover:text-stone-800"
+          >
+            导入聊天记录
+          </Link>
+          <LinkButton href="/records/new" size="sm">
+            新建谈参
+          </LinkButton>
+        </div>
       </header>
 
       {/* 首页只负责看，检索交给 /search */}

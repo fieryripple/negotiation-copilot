@@ -116,9 +116,17 @@ export default async function CustomerDetailPage({
             </div>
           ) : null}
         </div>
-        <LinkButton href={`/records/new?customerId=${customer.id}`} size="sm">
-          为该企业新建谈参
-        </LinkButton>
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/records/import?customerId=${customer.id}`}
+            className="text-[12.5px] text-stone-500 hover:text-stone-800"
+          >
+            导入聊天记录
+          </Link>
+          <LinkButton href={`/records/new?customerId=${customer.id}`} size="sm">
+            为该企业新建谈参
+          </LinkButton>
+        </div>
       </header>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.45fr_1fr]">

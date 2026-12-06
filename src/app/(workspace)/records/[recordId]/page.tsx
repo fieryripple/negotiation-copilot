@@ -64,7 +64,13 @@ export default async function RecordDetailPage({
           <span className="text-stone-300">·</span>
           <span>{record.wordCount} 字</span>
           <span className="text-stone-300">·</span>
-          <span>{record.sourceType === "audio" ? "语音转写" : "文本录入"}</span>
+          <span>
+            {record.sourceType === "audio"
+              ? "语音转写"
+              : record.sourceType === "wechat"
+                ? "聊天导入"
+                : "文本录入"}
+          </span>
         </p>
       </header>
 

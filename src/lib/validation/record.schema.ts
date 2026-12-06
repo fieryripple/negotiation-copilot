@@ -21,7 +21,7 @@ export const recordCreateSchema = z.object({
   title: z.string().trim().min(1, "标题必填").max(80, "标题最多 80 字"),
   meetingAt: localDateTime,
   rawText: z.string().trim().min(1, "谈参内容不能为空").max(50_000, "单条谈参最多 5 万字"),
-  sourceType: z.enum(["text", "audio"]).default("text"),
+  sourceType: z.enum(["text", "audio", "wechat"]).default("text"),
 });
 
 export const recordUpdateSchema = recordCreateSchema.partial();

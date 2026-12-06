@@ -132,7 +132,10 @@ model MeetingRecord {
   title      String
   meetingAt  DateTime // 会谈时间：排序与检索的唯一主轴（不是 createdAt）
   rawText    String
-  sourceType String   @default("text") // text | audio
+  /// text | audio | wechat
+  sourceType String   @default("text")
+  /// 导入去重键：同一会话同一时间段的聊天只导一次
+  importKey  String?
   wordCount  Int      @default(0)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -148,6 +151,7 @@ model MeetingRecord {
 
   @@index([ownerId, meetingAt])
   @@index([ownerId, customerId, meetingAt])
+  @@unique([ownerId, importKey])
 }
 
 /// 单次谈参的 AI 摘要（一对一）

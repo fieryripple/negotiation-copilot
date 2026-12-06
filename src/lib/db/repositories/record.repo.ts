@@ -121,4 +121,40 @@ export const recordRepo = {
     const result = await prisma.meetingRecord.deleteMany({ where: { id, ownerId: userId } });
     if (result.count === 0) throw new ApiError(404, "RECORD_NOT_FOUND", "谈参不存在或无权访问");
   },
+
+  /** 已导入过的去重键 */
+  async findImportKeys(userId: string, keys: string[]) {
+    if (keys.length === 0) return new Set<string>();
+    const rows = await prisma.meetingRecord.findMany({
+      where: { ownerId: userId, importKey: { in: keys } },
+      select: { importKey: true },
+    });
+    return new Set(rows.map((row) => row.importKey).filter((key): key is string => Boolean(key)));
+  },
+
+  /** 批量创建导入的谈参 */
+  async createMany(userId: string, rows: ImportedRecord[]) {
+    return prisma.meetingRecord.createMany({
+      data: rows.map((row) => ({
+        ownerId: userId,
+        customerId: row.customerId,
+        contactId: row.contactId ?? null,
+        title: row.title,
+        meetingAt: row.meetingAt,
+        rawText: row.rawText,
+        sourceType: "wechat",
+        importKey: row.importKey,
+        wordCount: row.rawText.length,
+      })),
+    });
+  },
+};
+
+export type ImportedRecord = {
+  customerId: string;
+  contactId?: string | null;
+  title: string;
+  meetingAt: Date;
+  rawText: string;
+  importKey: string;
 };

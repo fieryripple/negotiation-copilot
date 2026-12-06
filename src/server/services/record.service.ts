@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { analysisRepo } from "@/lib/db/repositories/analysis.repo";
 import { contactRepo } from "@/lib/db/repositories/contact.repo";
 import { customerRepo } from "@/lib/db/repositories/customer.repo";
@@ -6,6 +7,7 @@ import { ApiError } from "@/lib/api/response";
 import { makeSnippet, normalizeQuotes } from "@/lib/utils/text";
 import type { RecordListItem } from "@/types/domain";
 import type { RecordCreateInput, RecordQuery } from "@/lib/validation/record.schema";
+import type { ChatCommitInput } from "@/lib/validation/import.schema";
 
 const EXCERPT_LEN = 120;
 
@@ -81,4 +83,42 @@ export const recordService = {
   remove(userId: string, id: string) {
     return recordRepo.remove(userId, id);
   },
+
+  /** 聊天记录导入：一段会话 = 一条谈参，重复导入自动跳过 */
+  async importChat(userId: string, input: ChatCommitInput) {
+    await customerRepo.findByIdOrThrow(userId, input.customerId);
+
+    if (input.contactId) {
+      const contact = await contactRepo.findByIdOrThrow(userId, input.contactId);
+      if (contact.customerId !== input.customerId) {
+        throw new ApiError(400, "CONTACT_MISMATCH", "这位联系人不属于所选企业");
+      }
+    }
+
+    const rows = input.segments.map((segment) => ({
+      customerId: input.customerId,
+      contactId: input.contactId ?? null,
+      title: segment.title,
+      meetingAt: segment.startAt,
+      rawText: segment.rawText,
+      importKey: importKeyOf(input.customerId, segment.startAt, segment.endAt),
+    }));
+
+    const existing = await recordRepo.findImportKeys(
+      userId,
+      rows.map((row) => row.importKey),
+    );
+    const fresh = rows.filter((row) => !existing.has(row.importKey));
+
+    if (fresh.length > 0) await recordRepo.createMany(userId, fresh);
+
+    return { created: fresh.length, skipped: rows.length - fresh.length };
+  },
 };
+
+function importKeyOf(customerId: string, startAt: Date, endAt: Date): string {
+  return createHash("sha256")
+    .update(`${customerId}|${startAt.toISOString()}|${endAt.toISOString()}`)
+    .digest("hex")
+    .slice(0, 40);
+}
