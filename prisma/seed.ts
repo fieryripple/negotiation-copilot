@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { LONG_TEXTS } from "./demo-long-texts";
 
 const prisma = new PrismaClient();
@@ -7,10 +8,13 @@ const prisma = new PrismaClient();
 /**
  * Demo 数据
  * 运行：npm run db:seed
- * 账号：demo@tamcan.dev / demo1234
+ * 账号密码默认随机生成并打印一次；想固定就用环境变量
+ * DEMO_EMAIL / DEMO_PASSWORD（见 .env.example）。
  */
 async function main() {
-  const email = "demo@tamcan.dev";
+  const email = process.env.DEMO_EMAIL?.trim() || "demo@tamcan.dev";
+  const fromEnv = Boolean(process.env.DEMO_PASSWORD?.trim());
+  const password = process.env.DEMO_PASSWORD?.trim() || randomBytes(9).toString("base64url");
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -22,7 +26,7 @@ async function main() {
     data: {
       email,
       name: "演示账号",
-      passwordHash: await hash("demo1234", 10),
+      passwordHash: await hash(password, 10),
     },
   });
 
@@ -225,7 +229,10 @@ async function main() {
   console.log(
     `✅ seed 完成：${counts.customers} 家企业 / ${counts.contacts} 位联系人 / ${counts.records} 条谈参`,
   );
-  console.log("   登录：demo@tamcan.dev / demo1234");
+  console.log(`   登录：${email}`);
+  console.log(
+    fromEnv ? "   密码：取自环境变量 DEMO_PASSWORD" : `   密码（本次随机生成，请记下）：${password}`,
+  );
 }
 
 main()
