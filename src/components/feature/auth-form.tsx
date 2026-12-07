@@ -9,6 +9,10 @@ import { api, ClientApiError } from "@/lib/api/client";
 const inputClass =
   "h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
 
+// 演示账号：只用于登录页的提示与一键填入
+const DEMO_EMAIL = "demo@tamcan.dev";
+const DEMO_PASSWORD = "demo1234";
+
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const isRegister = mode === "register";
@@ -97,6 +101,28 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {isRegister ? "去登录" : "注册一个"}
         </Link>
       </p>
+
+      {!isRegister ? (
+        <div className="rounded-lg border border-dashed border-stone-300 bg-stone-50/70 px-3 py-2.5 text-center">
+          <p className="text-[11.5px] leading-relaxed text-stone-500">
+            演示账号{" "}
+            <span className="font-mono text-stone-700">{DEMO_EMAIL}</span>
+            {" / "}
+            <span className="font-mono text-stone-700">{DEMO_PASSWORD}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setEmail(DEMO_EMAIL);
+              setPassword(DEMO_PASSWORD);
+              setError(null);
+            }}
+            className="mt-0.5 text-[11.5px] text-teal-800 underline-offset-2 hover:underline"
+          >
+            填入演示账号
+          </button>
+        </div>
+      ) : null}
     </form>
   );
 }

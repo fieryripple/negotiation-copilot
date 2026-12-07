@@ -16,6 +16,8 @@ npm run dev                 # http://localhost:3000
 
 演示账号由 `db:seed` 创建，账号密码定义在 `prisma/seed.ts`。
 
+演示账号：`demo@tamcan.dev` / `demo1234`（登录页也提供了「填入演示账号」，点一下即可试）
+
 ## 脚本
 
 | 命令 | 作用 |
